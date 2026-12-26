@@ -1,0 +1,2 @@
+{"conversations": [{"from": "human", "value": "台北天氣？"}, {"from": "function_call", "value": "{\"name\": \"city_weather\", \"arguments\": {\"city\": \"台北\"}}"}], "tools": [{"type": "function", "function": {"name": "city_weather", "description": "Look up the weather for a city", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}}}]}
+{"conversations": [{"from": "human", "value": "Hello"}, {"from": "gpt", "value": "Hello!"}]}

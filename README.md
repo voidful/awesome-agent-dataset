@@ -66,6 +66,41 @@ tools    = json.loads(ex["tools"])      # function definitions
 # schema-compatible with voidful/gemma4-agent-sft, so you can concatenate them
 ```
 
+## Combine two local files offline
+
+From a checkout, install `xxhash` and `PyYAML` or use the full package
+below. Try these synthetic examples without a token, remote dataset,
+tool execution or upload.
+
+```sh
+python -m agentds.cli local examples/local/openai.jsonl examples/local/sharegpt.jsonl --check
+python -m agentds.cli local examples/local/openai.jsonl examples/local/sharegpt.jsonl examples/local/invalid.jsonl --out clean.jsonl
+```
+
+The first command checks the inputs without writing files. The second prints
+`read=5 kept=2 duplicates=1 rejected=2`. It reports a duplicate in
+`sharegpt.jsonl` and two rejected rows in `invalid.jsonl`, each with a
+one-based line number on stderr. An existing output is never replaced.
+
+Use UTF-8 JSON Lines with either [OpenAI messages](examples/local/openai.jsonl)
+or [ShareGPT conversations](examples/local/sharegpt.jsonl) per row.
+Declare functions in `tools`. Arguments may be objects or JSON-encoded
+objects. The local command checks user and assistant turns, declared names,
+required argument keys and unexpected keys for schemas listing properties.
+It does not validate all JSON Schema types or prove a tool response is correct.
+A quality score is a heuristic.
+
+The first occurrence wins across all input files. IDs are based on the
+normalized messages and complete tool definitions, including parameter
+schemas. This path uses exact matches and keeps one digest per unique
+record in memory. The source filename and line are retained for review.
+Output uses the JSON-string columns shown below. Inspect your data for
+private information before sharing it.
+
+`--check` exits 1 on rejected records. `--out` writes the valid unique
+records even when others fail. Both modes exit 1 when nothing is usable,
+and no empty output is created.
+
 ## 🚀 Quickstart
 
 ```bash
@@ -106,14 +141,16 @@ A standard, **model-agnostic** OpenAI-style chat-with-tools schema (works with a
 
 ```json
 {
-  "id": "apigen_mt_dataset_9009cd98a0542977",
-  "source": "apigen_mt",
-  "source_subset": "dataset/train",
-  "messages": "[{\"role\":\"system\",\"content\":\"# Airline Agent Policy…\"},{\"role\":\"user\",\"content\":\"I'd like to cancel a reservation.\"},{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"function\":{\"name\":\"get_reservation_details\",\"arguments\":{\"reservation_id\":\"0U4NPP\"}}}]},{\"role\":\"tool\",\"tool_responses\":[{\"name\":\"get_reservation_details\",\"response\":{\"reservation_id\":\"0U4NPP\",\"status\":\"active\"}}]},{\"role\":\"assistant\",\"content\":\"Your reservation 0U4NPP is active — shall I cancel it?\"}]",
-  "tools": "[{\"type\":\"function\",\"function\":{\"name\":\"get_reservation_details\",\"description\":\"…\",\"parameters\":{\"type\":\"object\",\"properties\":{\"reservation_id\":{\"type\":\"string\"}},\"required\":[\"reservation_id\"]}}}]",
-  "tool_names": ["get_reservation_details", "cancel_reservation", "..."],
-  "quality": "{\"tier\":\"high\",\"score\":0.9,\"curated\":false,\"signals\":{\"n_turns\":5,\"n_tool_calls\":1,\"multi_turn\":true,\"valid_arg_ratio\":1.0}}",
-  "metadata": "{\"hf_id\":\"Salesforce/APIGen-MT-5k\",\"license\":\"cc-by-4.0\",\"dedup_group\":\"xlam_apigen\"}"
+  "id": "local_f93f186890a80ebd7ff19333bae43c1912c586f64eb29b0dc7584e1072ae11ae",
+  "source": "openai_messages",
+  "source_subset": "openai.jsonl",
+  "messages": "[{\"role\":\"user\",\"content\":\"台北天氣？\"},{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"function\":{\"name\":\"city_weather\",\"arguments\":{\"city\":\"台北\"}}}]}]",
+  "tools": "[{\"type\":\"function\",\"function\":{\"name\":\"city_weather\",\"description\":\"Look up the weather for a city\",\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"]}}}]",
+  "tool_names": [
+    "city_weather"
+  ],
+  "quality": "{\"tier\":\"medium\",\"score\":0.7,\"curated\":false,\"signals\":{\"n_turns\":2,\"n_tool_calls\":1,\"multi_turn\":false,\"valid_arg_ratio\":1.0}}",
+  "metadata": "{\"source_line\":1}"
 }
 ```
 </details>

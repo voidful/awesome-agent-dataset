@@ -1,0 +1,2 @@
+{"messages": [{"role": "user", "content": "missing answer"}]}
+{"messages": [{"role": "user", "content": "台北天氣？"}, {"role": "assistant", "content": null, "tool_calls": [{"function": {"name": "city_weather", "arguments": {"city": "台北"}}}]}], "tools": []}

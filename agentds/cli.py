@@ -1,5 +1,6 @@
 """agentds CLI.
 
+  agentds local INPUT... (--check | --out FILE)            # offline JSONL
   agentds validate [--tier T ...] [--key K ...] [-n 5]   # normalize live rows, sanity-check
   agentds seed [--limit N]                                 # build seed dedup hash cache
   agentds run --tier T ... [--out DIR] [--limit N] [--dedup-against REPO|--no-seed-dedup] [--no-near]
@@ -120,6 +121,15 @@ def cmd_audit(args):
 def main(argv=None):
     p = argparse.ArgumentParser(prog="agentds")
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    from .local import cmd_local
+
+    local = sub.add_parser("local", help="check or combine local OpenAI and ShareGPT JSONL")
+    local.add_argument("inputs", type=Path, nargs="+")
+    mode = local.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true", help="validate only, exit 1 on rejected rows")
+    mode.add_argument("--out", type=Path, help="new JSONL file for valid unique records")
+    local.set_defaults(func=cmd_local)
 
     v = sub.add_parser("validate", help="normalize a few live rows per source and report")
     v.add_argument("--tier", action="extend", nargs="*", default=[])

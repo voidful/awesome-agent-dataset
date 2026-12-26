@@ -20,6 +20,8 @@ jobs:
         run: pip install -e .
       - name: Offline normalizer + dedup tests
         run: python -m tests.test_normalizers
+      - name: Offline local JSONL tests
+        run: python -m unittest tests.test_local
       - name: Catalog stays in sync with registry
         run: |
           python -m agentds.cli catalog --outfile /tmp/CATALOG.gen.md
