@@ -25,6 +25,27 @@ def _check_call(call):
             and fn["name"].strip() and isinstance(_object(fn.get("arguments", {})), dict))
 
 
+def _license(row):
+    # Whitelist the supplied label. Recompute provenance and quality ourselves.
+    try:
+        metadata = _object(row["metadata"]) if row.get("metadata") is not None else {}
+    except ValueError:
+        return None, "invalid_metadata"
+    if not isinstance(metadata, dict):
+        return None, "invalid_metadata"
+    labels = set()
+    for label in (row.get("license"), metadata.get("license")):
+        if label is None:
+            continue
+        if not isinstance(label, str):
+            return None, "invalid_license"
+        if label.strip():
+            labels.add(label.strip())
+    if len(labels) > 1:
+        return None, "conflicting_license"
+    return next(iter(labels), None), None
+
+
 def _normalize(row, subset):
     if not isinstance(row, dict) or ("messages" in row) == ("conversations" in row):
         return None, "expected_messages_or_conversations"
@@ -84,6 +105,11 @@ def _normalize(row, subset):
     n_calls, n_valid = _json_schema_valid_call(rec)
     if n_calls != n_valid:
         return None, "argument_mismatch"
+    license_label, reason = _license(row)
+    if reason:
+        return None, reason
+    if license_label:
+        rec.metadata["license"] = license_label
     rec.quality = score(rec)
     # Exact after normalization. Include the full schemas, not only tool names.
     payload = json.dumps([rec.messages, rec.tools], sort_keys=True,
@@ -96,10 +122,10 @@ def _nonfinite(_):
     raise ValueError("nonfinite number")
 
 
-def process(paths, output=None):
+def process(paths, output=None, *, require_calls=False):
     """Validate or export. Publish a complete file only, without replacing any path."""
     counts = Counter()
-    seen = set()
+    seen = {}
     tmp = None
     if output:
         output = Path(output)
@@ -123,11 +149,20 @@ def process(paths, output=None):
                         counts["rejected"] += 1
                         print(f"{path.name}:{line}: {reason}", file=sys.stderr)
                         continue
+                    if require_calls and not rec.quality["signals"]["n_tool_calls"]:
+                        counts["filtered"] += 1
+                        continue
+                    label = rec.metadata.get("license")
                     if rec.id in seen:
+                        if seen[rec.id] != label:
+                            raise ValueError(
+                                f"{path.name}:{line}: duplicate with different or missing license "
+                                f"({rec.id}). Resolve the labels before combining these files."
+                            )
                         counts["duplicates"] += 1
                         print(f"{path.name}:{line}: duplicate", file=sys.stderr)
                         continue
-                    seen.add(rec.id)
+                    seen[rec.id] = label
                     counts["kept"] += 1
                     if tmp:
                         rec.metadata["source_line"] = line
@@ -144,9 +179,12 @@ def process(paths, output=None):
 
 def cmd_local(args):
     try:
-        counts = process(args.inputs, args.out)
-    except OSError as exc:
+        counts = process(args.inputs, args.out, require_calls=args.require_calls)
+    except (OSError, ValueError) as exc:
         raise SystemExit(str(exc)) from exc
-    print(" ".join(f"{key}={counts[key]}" for key in ("read", "kept", "duplicates", "rejected")))
+    keys = ["read", "kept", "duplicates", "rejected"]
+    if args.require_calls:
+        keys.append("filtered")
+    print(" ".join(f"{key}={counts[key]}" for key in keys))
     if not counts["kept"] or (args.check and counts["rejected"]):
         raise SystemExit(1)

@@ -126,6 +126,8 @@ def main(argv=None):
 
     local = sub.add_parser("local", help="check or combine local OpenAI and ShareGPT JSONL")
     local.add_argument("inputs", type=Path, nargs="+")
+    local.add_argument("--require-calls", action="store_true",
+                       help="filter out valid conversations with no tool calls")
     mode = local.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true", help="validate only, exit 1 on rejected rows")
     mode.add_argument("--out", type=Path, help="new JSONL file for valid unique records")

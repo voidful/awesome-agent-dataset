@@ -48,6 +48,42 @@ class LocalTest(unittest.TestCase):
         counts = process([self.good, self.src], self.out)
         self.assertEqual(counts["kept"], 2)
 
+    def test_license_roundtrip_does_not_copy_untrusted_fields(self):
+        self.save({**self.row, "metadata": {"license": " synthetic ", "source_line": 42,
+                                            "unrelated": "private"}},
+                  {**self.row, "license": "synthetic"})
+        counts = process([self.src], self.out)
+        self.assertEqual(counts["duplicates"], 1)
+        second = self.root / "again.jsonl"
+        process([self.out], second)
+        for path in (self.out, second):
+            metadata = json.loads(json.loads(path.read_text(encoding="utf-8"))["metadata"])
+            self.assertEqual(metadata, {"license": "synthetic", "source_line": 1})
+
+    def test_invalid_or_inconsistent_license(self):
+        self.save({**self.row, "license": 5}, {**self.row, "metadata": "broken"},
+                  {**self.row, "license": "one", "metadata": '{"license":"two"}'})
+        self.assertEqual(process([self.src])["rejected"], 3)
+        self.assertIn("conflicting_license", self.err.getvalue())
+        for label in ("two", None):
+            self.save({**self.row, "license": "one"}, {**self.row, "license": label})
+            with self.assertRaisesRegex(ValueError, "duplicate.*license"):
+                process([self.src], self.out)
+            self.assertEqual(list(self.root.iterdir()), [self.src])
+
+    def test_calls_only_skips_greetings_and_keeps_errors_separate(self):
+        result = process([self.good, EXAMPLES / "sharegpt.jsonl", EXAMPLES / "invalid.jsonl"],
+                         self.out, require_calls=True)
+        self.assertEqual(result, dict(read=5, kept=1, rejected=2, duplicates=1, filtered=1))
+        self.assertEqual(json.loads(self.out.read_text(encoding="utf-8"))["tool_names"], ["city_weather"])
+        self.save({"messages": [{"role": "user", "content": "Hi"},
+                                {"role": "assistant", "content": "Hello!"}]})
+        dest = self.root / "empty.jsonl"
+        with self.assertRaises(SystemExit) as err:
+            main(["local", str(self.src), "--out", str(dest), "--require-calls"])
+        self.assertEqual(err.exception.code, 1)
+        self.assertFalse(dest.exists())
+
     def test_existing_input_and_output_protected(self):
         self.save(self.row)
         original = self.src.read_bytes()

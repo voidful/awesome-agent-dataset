@@ -90,9 +90,26 @@ required argument keys and unexpected keys for schemas listing properties.
 It does not validate all JSON Schema types or prove a tool response is correct.
 A quality score is a heuristic.
 
-The first occurrence wins across all input files. IDs are based on the
+By default, valid conversations without a call (such as the greeting) are retained.
+To build a batch of tool calls only, add `--require-calls` to either mode.
+It counts valid no-call rows as `filtered`, separately from errors.
+
+```sh
+python -m agentds.cli local examples/local/openai.jsonl examples/local/sharegpt.jsonl --require-calls --out calls.jsonl
+# read=3 kept=1 duplicates=1 rejected=0 filtered=1
+```
+
+A local row may supply a license label in `license` or `metadata.license`
+(`metadata` may be an object or a JSON object string). The label is copied
+to the output metadata. Other input metadata is not copied. Conflicting
+labels in a single row cause a rejection. A duplicate with a different label,
+including a label present on only one copy, stops the entire operation
+without writing an output file. Review the source terms before combining
+these records. Missing labels stay missing.
+
+For matching labels the first occurrence wins across files. IDs are based on the
 normalized messages and complete tool definitions, including parameter
-schemas. This path uses exact matches and keeps one digest per unique
+schemas. This path uses exact matches and keeps a digest and license label per unique
 record in memory. The source filename and line are retained for review.
 Output uses the JSON-string columns shown below. Inspect your data for
 private information before sharing it.
@@ -213,7 +230,7 @@ PRs that **add datasets** or **wire up catalog-only entries** are the most valua
 
 ## 📄 License & citation
 
-Code: [MIT](LICENSE). **Each dataset keeps its upstream license** — recorded in every row's `metadata.license`; review before downstream use (sources span apache-2.0 / mit / cc-by-4.0 and restricted terms like cc-by-nc-sa-4.0).
+Code: [MIT](LICENSE). **Each dataset keeps its upstream license**. See `metadata.license` when supplied and review the original terms before downstream use (sources span apache-2.0 / mit / cc-by-4.0 and restricted terms like cc-by-nc-sa-4.0).
 
 ```bibtex
 @misc{awesome-agent-dataset,
