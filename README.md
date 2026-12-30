@@ -20,6 +20,8 @@
 
 ---
 
+[Dataset catalog](CATALOG.md) · [Examples](examples) · [Package metadata](pyproject.toml) · [Tests](tests)
+
 ## Why this exists
 
 For fine-tuning an agent model, **finding tokens is not the bottleneck** — public agent data already far exceeds what a 30B FT needs. The real bottlenecks are:
